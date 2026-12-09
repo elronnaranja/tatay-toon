@@ -1,0 +1,8 @@
+Copyright (c) 2026 Elron Mathew Naranja / TheOrange.Design. All rights reserved.
+
+This repository is public so people can read it. The Tatay toon characters (characters/tatay.js, characters/animals.js), the films in projects/,
+the rulebook, the film tools in tools/film/, tools/new_film.py, tools/qa_motion.py, engine/starter/ and the changes made to the
+engine since 2026-12-03 are the owner's work. No licence is granted to use, copy, modify or share them without written permission.
+
+Parts of the engine and tools started from MIT-licensed code by other authors. Those parts stay under their MIT licences;
+their notices are in THIRD_PARTY_NOTICES.md, which must stay with this code.

@@ -1,0 +1,29 @@
+# media and renders never go in git
+*.mp4
+*.mov
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.flac
+*.aac
+node_modules/
+.env
+**/render/
+**/renders/
+**/work/
+**/frames/
+**/stills/
+**/stills2/
+**/vo/
+**/review-*/
+**/preflight/
+**/sheet/
+**/plan-page/
+**/sound/dl/
+**/sound/made*/
+*.bak*
+*.preview-v*
+# study material from other creators' videos: never committed or published
+reference/
+projects/
