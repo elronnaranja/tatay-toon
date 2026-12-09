@@ -26,4 +26,4 @@ projects/      one folder per film (media stay out of git)
 Needs: node, ffmpeg, python with numpy, Pillow and opencv-python, and Microsoft Edge or Chrome. Run `npm install` in `tools/` once (Playwright),
 or point `PW` at an existing Playwright `index.mjs`. Voice tools need your own ElevenLabs key in `.env`.
 
-Licence: LICENSE (ours) and THIRD_PARTY_NOTICES.md (MIT code this started from).
+Licence: MIT (LICENSE). Free to use for your own videos; keep the notices. THIRD_PARTY_NOTICES.md lists the MIT code this started from.
