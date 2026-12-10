@@ -70,7 +70,10 @@ PY
 fi
 O="$RD/ch${NN}-picture${PART}.mp4"; rm -f "$O"
 GLOW=$(( 20 * VH / 1920 ))
-ffmpeg -y -loglevel error -framerate 30 -start_number "$FIRST" -i "$RD/ch$NN/f%04d.jpg" -vf "eq=gamma=1.25,format=gbrp,split[a][b];[b]curves=all='0/0 0.5/0 1/1',gblur=sigma=$GLOW[g];[a][g]blend=all_mode=screen:all_opacity=0.4,format=yuv420p" -c:v libx264 -preset $PRESET -crf $CRF -r 30 -an "$O"
+# per-film grade (film.json "grade": {"gamma": 1.25, "glow": 0.4}); the default is the approved tax-story / Black and white grade
+GAMMA=$(python -c "import json,os; p='film.json'; print((json.load(open(p,encoding='utf-8-sig')).get('grade') or {}).get('gamma',1.25) if os.path.exists(p) else 1.25)")
+GLOWOP=$(python -c "import json,os; p='film.json'; print((json.load(open(p,encoding='utf-8-sig')).get('grade') or {}).get('glow',0.4) if os.path.exists(p) else 0.4)")
+ffmpeg -y -loglevel error -framerate 30 -start_number "$FIRST" -i "$RD/ch$NN/f%04d.jpg" -vf "eq=gamma=$GAMMA,format=gbrp,split[a][b];[b]curves=all='0/0 0.5/0 1/1',gblur=sigma=$GLOW[g];[a][g]blend=all_mode=screen:all_opacity=$GLOWOP,format=yuv420p" -c:v libx264 -preset $PRESET -crf $CRF -r 30 -an "$O"
 echo "encoded $O ($(( LAST-FIRST+1 )) frames in $(( $(date +%s) - T0 )) s)"
 CHECK=0
 if [ -z "$PREVIEW" ]; then
