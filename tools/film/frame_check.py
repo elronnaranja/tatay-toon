@@ -1,7 +1,8 @@
 """frame_check.py: the automatic QA gate for chapter-built toon films (Elron 2026-12-03).
 render_ch.sh runs it after the grade; builders fix until it prints PASS, before anyone reviews the chapter.
 
-    python frame_check.py <ch> [--video render/chNN-picture.mp4] [--info chNN.json] [--plan SHOT-PLAN.md] [--words work/words_full.json] [--first N]
+    python frame_check.py <ch> [--video render/chNN-picture.mp4] [--info chNN.json] [--plan SHOT-PLAN.md] [--words film.json "words"] [--first N]
+Runs on the 540x960 preview too (render_ch.sh, 2026-12-11), with a stricter dark floor there, so the full-size render needs no fix round.
 
 Exit 0 = PASS, 1 = FAIL (a short list of chapter-local frame numbers per check), 2 = could not run.
 Checks (all on the GRADED picture, frame numbers chapter-local, 0 = the chapter's first frame):
@@ -27,13 +28,17 @@ ap.add_argument("ch", type=int)
 ap.add_argument("--video", help="graded chapter picture (default render/chNN-picture.mp4)")
 ap.add_argument("--info", help="saved `node chinfo.mjs N --captions` JSON instead of loading the page")
 ap.add_argument("--plan", default=os.path.join(HERE, "SHOT-PLAN.md"), help="shot plan; table rows that say HARD CUT name the allowed cuts")
-ap.add_argument("--words", default=os.path.join(HERE, "work", "words_full.json"))
+def _film_words():   # the film's own timing: film.json "words" (film time, holds included), else work/words_full.json
+    try: w = json.load(open(os.path.join(HERE, "film.json"), encoding="utf-8-sig")).get("words")
+    except Exception: w = None
+    return os.path.join(HERE, w) if w else os.path.join(HERE, "work", "words_full.json")
+ap.add_argument("--words", default=_film_words())
 ap.add_argument("--vo", help="full-film voice-over audio; when given, a word's end is where its sound actually stops (Whisper stretches line-end words into the pause)")
 ap.add_argument("--silence-db", type=float, default=-32.0, help="speech floor for --vo, dB under the voice's 95th-percentile level")
 ap.add_argument("--first", type=int, default=0, help="chapter-local frame number of the video's first frame (range renders)")
 ap.add_argument("--spike", type=float, default=0.07); ap.add_argument("--ratio", type=float, default=3.0)
 ap.add_argument("--dark", type=float, default=0.45); ap.add_argument("--dark-run", type=int, default=15); ap.add_argument("--bright", type=float, default=0.8)
-ap.add_argument("--safe", default="40,200,320", help="caption safe area: side margin, top band, bottom band (px)")
+ap.add_argument("--safe", default="40,200,320", help="caption safe area in 1080x1920 px: side margin, top band, bottom band (scaled to the render size)")
 ap.add_argument("--cue-tol", type=float, default=0.1, help="seconds a cue end may fall short of the word's sound end (3 frames: the decay tail)")
 a = ap.parse_args()
 NN = f"{a.ch:02d}"
@@ -106,7 +111,7 @@ for i, v in enumerate(list(m) + [1.0]):
 if runs: fail("bright", runs)
 
 # 2. caption boxes
-mx, top, bot = map(int, a.safe.split(","))
+mx, top, bot = (v * W / 1080 for v in map(int, a.safe.split(",")))   # same safe area at the 540x960 preview
 caps = info.get("captions")
 if caps is None: fail("caption", ["no caption boxes in the chapter export (run chinfo.mjs with --captions)"])
 else:

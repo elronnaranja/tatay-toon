@@ -52,11 +52,21 @@ const FACES = {
   laugh:     { e: ["squint", "squint"], b: [[-6, -6], [-6, -6]],   m: "open" },
   wink:      { e: ["shut", "open"],     b: [[0, -2], [-6, -8]],    m: "grin" },
   sad:       { e: ["open", "open"],     b: [[-10, 6], [-10, 6]],   m: "frown" },
+  // suspense and drama range (2026-12-11, Elron approved the shot grammar: "expression range"); pair them with look, headTilt and arm poses
+  worried:   { e: ["open", "open"],     b: [[-9, 5], [-9, 5]],     m: "tight" },
+  dread:     { e: ["wide", "wide"],     b: [[-8, 3], [-8, 3]],     m: "tight" },
+  realize:   { e: ["wide", "wide"],     b: [[-12, -12], [-12, -12]], m: "tiny" },
+  suspicious:{ e: ["lid", "open"],      b: [[9, 0], [-4, -10]],    m: "flat" },
+  determined:{ e: ["lid", "lid"],       b: [[7, -2], [7, -2]],     m: "tight" },
+  guilty:    { e: ["lid", "lid"],       b: [[-8, 6], [-8, 6]],     m: "tight" },
+  menace:    { e: ["lid", "lid"],       b: [[13, -5], [13, -5]],   m: "smirk" },
+  relief:    { e: ["lid", "lid"],       b: [[-6, 3], [-6, 3]],     m: "smile" },
 };
 const MOUTH = {
   line: (g, x, y) => line(g, qc([x - 12, y], [x, y + 3], [x + 12, y]), 4.5),
   tiny: (g, x, y) => ell(g, x, y + 2, 4, 3, "#6b2a22", 3),
   flat: (g, x, y) => line(g, [[x - 14, y + 2], [x + 14, y + 2]], 4.5),
+  tight: (g, x, y) => line(g, qc([x - 11, y + 5], [x, y + 1], [x + 11, y + 5]), 5),   // pressed lips, corners a little down
   smile: (g, x, y) => line(g, qc([x - 20, y - 4], [x, y + 12], [x + 20, y - 4]), 5),
   smirk: (g, x, y) => line(g, qc([x - 14, y + 4], [x + 6, y + 8], [x + 20, y - 6]), 5),
   side: (g, x, y) => line(g, [[x - 4, y + 4], [x + 14, y + 1]], 4.5),

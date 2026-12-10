@@ -7,8 +7,9 @@
 #
 # --preview (or PREVIEW=1): FAST SMALL VERSION FIRST. 540x960, half-size shadow map, lighter jpeg and encode, into render/preview/.
 #   Measured on Black and white ch01 (2026-12-09): about 25 % faster per frame and a file about 7x smaller (phone review pages load fast, fewer 32 MiB parts). Use it for every look, camera and timing check; render full size only after the preview passes and Elron has seen it.
-#   The preview runs qa_motion (calm camera), brightness and the contact sheet; frame_check (caption pixels) runs on the full-size render only.
-# Full size: exit status is frame_check's (non-zero = the chapter is NOT done; render/chNN-check.txt lists the frames). qa_motion must PASS too.
+#   The preview runs the SAME gates as full size (2026-12-11, Elron approved "same gates at preview and full size"): frame_check, qa_motion, brightness.
+#   Its dark floor is stricter (PREVIEW_DARK, default 0.465): a 2026-12-11 film measured 0.457 at preview and 0.448 at full size on the same chapter.
+# Exit status is frame_check's (non-zero = the chapter is NOT done; RD/chNN-check.txt lists the frames). qa_motion must PASS too.
 # Needs: node, python+PIL+numpy+opencv, ffmpeg, playwright (`npm install` in tools/, or PW=<playwright index.mjs>).
 # Several chapters may render at once (each has its own log and folders). Frame numbers are CHAPTER-LOCAL (0 = the chapter's first frame).
 # The grade: eq gamma 1.25 + screen glow (blurred highlights, 0.4), as approved on the tax story and Black and white.
@@ -75,12 +76,10 @@ GAMMA=$(python -c "import json,os; p='film.json'; print((json.load(open(p,encodi
 GLOWOP=$(python -c "import json,os; p='film.json'; print((json.load(open(p,encoding='utf-8-sig')).get('grade') or {}).get('glow',0.4) if os.path.exists(p) else 0.4)")
 ffmpeg -y -loglevel error -framerate 30 -start_number "$FIRST" -i "$RD/ch$NN/f%04d.jpg" -vf "eq=gamma=$GAMMA,format=gbrp,split[a][b];[b]curves=all='0/0 0.5/0 1/1',gblur=sigma=$GLOW[g];[a][g]blend=all_mode=screen:all_opacity=$GLOWOP,format=yuv420p" -c:v libx264 -preset $PRESET -crf $CRF -r 30 -an "$O"
 echo "encoded $O ($(( LAST-FIRST+1 )) frames in $(( $(date +%s) - T0 )) s)"
-CHECK=0
-if [ -z "$PREVIEW" ]; then
-  # QA gate: spikes, caption safe area, cue ends, brightness. Its status is the script's exit status.
-  VOARG=(); [ -n "$VO" ] && [ -f "$VO" ] && VOARG=(--vo "$VO")
-  python "$TOOLS/frame_check.py" "$CH" --video "$O" --info "$RD/ch${NN}-info.json" --first "$FIRST" "${VOARG[@]}" | tee "$RD/ch${NN}-check.txt"; CHECK=${PIPESTATUS[0]}
-fi
+# QA gate on preview AND full size: spikes, caption safe area, cue ends, brightness. Its status is the script's exit status.
+VOARG=(); [ -n "$VO" ] && [ -f "$VO" ] && VOARG=(--vo "$VO")
+DARKARG=(); [ -n "$PREVIEW" ] && DARKARG=(--dark "${PREVIEW_DARK:-0.465}")
+python "$TOOLS/frame_check.py" "$CH" --video "$O" --info "$RD/ch${NN}-info.json" --first "$FIRST" "${VOARG[@]}" "${DARKARG[@]}" | tee "$RD/ch${NN}-check.txt"; CHECK=${PIPESTATUS[0]}
 # Calm camera gate (Elron 2026-12-04 "Avoid too much camera movements"): must PASS on the preview and the full render.
 python "$ROOT/tools/qa_motion.py" "$FILMDIR/$O" 2>&1 | tee "$RD/ch${NN}-qa.txt"; QA=${PIPESTATUS[0]}
 python "$TOOLS/sheet_frames.py" "$RD/ch$NN" "$RD/ch${NN}-contact.jpg" "$(python -c "

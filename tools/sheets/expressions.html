@@ -1,0 +1,22 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#e9e3d6}canvas{display:block}</style></head><body><canvas id="c"></canvas>
+<script type="module">
+// Expression sheet: every face in characters/tatay.js FACES, head and shoulders, plus the posture poses (arm sets, head tilt, look).
+// Render: node tools/sheets/sheet.mjs expressions.html <out.png>
+import { tatay, FACES } from "../../characters/tatay.js";
+const names = Object.keys(FACES), poses = [
+  { n: "hand to chin (think)", o: { expr: "think", R: "chin", look: -0.5 } }, { n: "hand to face (dread)", o: { expr: "dread", R: "mouth" } },
+  { n: "arms crossed (stern)", o: { expr: "suspicious", L: "cross", R: "cross" } }, { n: "head tilt + side look", o: { expr: "worried", headTilt: -8, look: 0.8 } },
+  { n: "hands on hips (menace)", o: { expr: "menace", L: "hip", R: "hip" } }, { n: "look down (guilty)", o: { expr: "guilty", look: -0.3, headTilt: 6 } } ];
+const cols = 7, cw = 300, chh = 330, rows = Math.ceil(names.length / cols), prow = 560;
+const c = document.getElementById("c"); c.width = cols * cw + 40; c.height = 120 + rows * chh + prow; const g = c.getContext("2d");
+g.fillStyle = "#e9e3d6"; g.fillRect(0, 0, c.width, c.height);
+g.fillStyle = "#0b0b0c"; g.font = "bold 44px Segoe UI, sans-serif"; g.fillText("Tatay toon: expressions and posture poses", 30, 64);
+g.fillStyle = "#f26b1f"; g.fillRect(30, 80, 140, 8);
+names.forEach((n, i) => { const x = 20 + (i % cols) * cw + cw / 2, y = 120 + Math.floor(i / cols) * chh;
+  g.save(); g.beginPath(); g.rect(x - cw / 2 + 6, y, cw - 12, chh - 50); g.clip(); g.translate(x, y + 690); g.scale(0.9, 0.9); tatay(g, {}, { expr: n }); g.restore();
+  g.fillStyle = "#0b0b0c"; g.font = "600 26px Segoe UI, sans-serif"; g.textAlign = "center"; g.fillText(n, x, y + chh - 18); g.textAlign = "left"; });
+poses.forEach((p, i) => { const x = 20 + i * (c.width - 40) / poses.length + (c.width - 40) / poses.length / 2, y = 120 + rows * chh + 470;
+  g.save(); g.translate(x, y); g.scale(0.55, 0.55); tatay(g, {}, p.o); g.restore();
+  g.fillStyle = "#0b0b0c"; g.font = "600 22px Segoe UI, sans-serif"; g.textAlign = "center"; g.fillText(p.n, x, y + 40); g.textAlign = "left"; });
+document.title = "done";
+</script></body></html>

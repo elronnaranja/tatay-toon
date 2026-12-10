@@ -24,6 +24,7 @@ shutil.copytree(os.path.join(st, "chapters"), os.path.join(p, "chapters"))
 shutil.copytree(os.path.join(st, "sets"), os.path.join(p, "sets"))
 shutil.copy(os.path.join(st, "STARTER_cast.js"), os.path.join(p, f"{slug}_cast.js"))
 shutil.copy(os.path.join(st, "STARTER_ext.js"), os.path.join(p, f"{slug}_ext.js"))
+shutil.copy(os.path.join(st, "SHOT-PLAN-TEMPLATE.md"), os.path.join(p, "SHOT-PLAN.md"))   # fill it, plan_check.py, then board.py (RULEBOOK §4, §6)
 json.dump({"title": title, "vo": "", "words": "work/words_full.json", "chapters": [{"ch": 1, "f0": 0, "f1": 179}], "hard_joins": []},
           open(os.path.join(p, "film.json"), "w", encoding="utf-8"), indent=1)
 subprocess.run([sys.executable, os.path.join(root, "tools", "build_toon.py"), p], check=True)

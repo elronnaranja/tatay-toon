@@ -244,14 +244,14 @@ window.renderFrame = (f, opt = {}) => {
     renderer.setRenderTarget(null); renderer.render(dofScene, fsCam);
   }
   octx.drawImage(canvas, 0, 0);
-  if (opt.overlays !== false) for (const L of overlaysNow()) OV.drawLaid(octx, L);
+  if (opt.overlays !== false) { octx.save(); octx.scale(OVK, OVK); for (const L of overlaysNow()) OV.drawLaid(octx, L); octx.restore(); }   // overlays live in 1080-px coordinates; the preview canvas scales them (OVK = W/1080)
   if (opt.captions !== false) drawCaption(f);
   return true;
 };
 
 // ---------- captions: Poppins Bold, white, soft shadow, no box, no outline ----------
 const cues = ST.CUES;
-const PORT = H > W, capSize = PORT ? Math.round(62 * W / 1080) : Math.round(56 * H / 1080);
+const PORT = H > W, OVK = PORT ? W / 1080 : 1, capSize = PORT ? Math.round(62 * W / 1080) : Math.round(56 * H / 1080);
 function cueAt(f) { const t = f / 30 + 1e-6; return cues.find((c) => t >= c.a && t < c.b) || null; }
 const projPt = (v) => { v.project(camera); return [(v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H, v.z]; };
 /** screen rectangles (px) of faces and signs for the CURRENT placed frame */
@@ -263,7 +263,7 @@ function boxesNow() {
     const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => projPt(new THREE.Vector3(cx + right.x * sx * r, cy + (sy > 0 ? 1.95 : 1.7) * sy * r, cz + right.z * sx * r)));
     out.push({ kind: 'face', id: a.id || a.key.slice(0, 12), r: rectOf(pts) });
   }
-  for (const L of overlaysNow()) { if ((L.item.p ?? 1) <= 0.02 || (L.item.a ?? 1) <= 0.02 || L.item.nocap) continue; out.push({ kind: 'sign', id: 'ov:' + L.item.id, r: { ...L.rect } }); }
+  for (const L of overlaysNow()) { if ((L.item.p ?? 1) <= 0.02 || (L.item.a ?? 1) <= 0.02 || L.item.nocap) continue; out.push({ kind: 'sign', id: 'ov:' + L.item.id, r: { x0: L.rect.x0 * OVK, x1: L.rect.x1 * OVK, y0: L.rect.y0 * OVK, y1: L.rect.y1 * OVK } }); }   // caption planner works in canvas px
   for (const s of set.signList()) {
     if (!s.visible) continue; const pts = s.corners.map((c) => projPt(c.clone())); if (pts.some((p) => p[2] > 1)) continue;
     out.push({ kind: 'sign', id: s.id, r: rectOf(pts) });
@@ -273,7 +273,8 @@ function boxesNow() {
 let _ovF = -1, _ovL = [];
 /** overlays of the CURRENT placed frame (call after place(f)): items from the chapter's overlaysAt(f), laid out through the placed camera */
 function overlaysNow() { return _ovL; }
-function layoutOverlays(f) { const proj = (w) => projPt(new THREE.Vector3(...w)); _ovL = ST.overlaysAt ? OV.layoutAll(ST.overlaysAt(f), proj) : []; return _ovL; }
+function layoutOverlays(f) { const proj = (w) => { const q = projPt(new THREE.Vector3(...w)); return [q[0] / OVK, q[1] / OVK, q[2]]; };   // layout, clamp and lint run in 1080x1920 space at every canvas size
+  _ovL = ST.overlaysAt ? OV.layoutAll(ST.overlaysAt(f), proj) : []; return _ovL; }
 const rectOf = (pts) => ({ x0: Math.min(...pts.map((p) => p[0])), x1: Math.max(...pts.map((p) => p[0])), y0: Math.min(...pts.map((p) => p[1])), y1: Math.max(...pts.map((p) => p[1])) });
 const capCtx = document.createElement('canvas').getContext('2d'); capCtx.font = `700 ${capSize}px Poppins`;
 const capWidth = (t) => capCtx.measureText(t).width;
@@ -304,6 +305,7 @@ function drawCaption(f) {
   const y = bandY(band), g = octx, cxp = W * ((window._plan && window._plan.find((p) => p.a === c.a)?.fx) ?? 0.5);
   g.save(); g.font = `700 ${capSize}px Poppins`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff';
   g.shadowColor = (band === 'top' || PORT) ? 'rgba(10,6,2,0.95)' : 'rgba(10,6,2,0.78)'; g.shadowBlur = capSize * ((band === 'top' || PORT) ? 0.5 : 0.26); g.shadowOffsetX = 0; g.shadowOffsetY = capSize * 0.07;
+  g.lineJoin = 'round'; g.lineWidth = 14 * W / 1080; g.strokeStyle = '#0B0B0C'; g.strokeText(c.text, cxp, y);   // dark outline (Boss/Sherlock 2026-12-11): ~7 px shows outside the glyph at 1080, so white reads on paper
   g.fillText(c.text, cxp, y); if (band === 'top' || PORT) { g.fillText(c.text, cxp, y); } g.shadowColor = 'rgba(10,6,2,0.55)'; g.shadowBlur = capSize * 0.08; g.shadowOffsetY = capSize * 0.05; g.fillText(c.text, cxp, y);
   g.restore();
 }
@@ -341,6 +343,38 @@ window.lintChapter = (opts = {}) => {
   if (jumps.length) warnings.push(`camera jumps (not at a shot start or inside a dissolve): frames ${jumps.slice(0, 20).join(',')}`);
   if (outs.length) errors.push(`camera outside BOUNDS at ${outs.length} frames, first ${outs[0]}`);
   if (sigch.length) warnings.push(`sign visibility changes in mid-shot (allowed only at a shot start or in a dissolve): ${sigch.slice(0, 20).join(' ')}`);
+  // framing (2026-12-11, Elron approved "A lint check fails a shot when a body touches the frame edge or a sign's text box is cut"):
+  // per shot, its first, middle and last frame outside dissolves. ERROR: a face cut by the left or right edge (more than 15 % of its width; a
+  // close-up may crop the top of the head). WARNING: a body (feet to head top, about 1.2 face widths each side) cut by the left or right edge
+  // while narrower than the frame (fine for an entrance or exit); an in-world sign smaller than the frame but only partly inside it; two shots in a row with nearly the same camera (a jump cut). FRAMING_OK = {shotId: 'reason'} waives a shot.
+  { const OK = ST.FRAMING_OK || {}, tol = 0.02 * W, cutF = [], cutB = [], cutS = [], same = [];
+    const rectPts = (pts) => rectOf(pts.map((v) => projPt(v)));
+    for (const sh of ST.SHOTS) { if (OK[sh.id]) continue;
+      for (const f of [...new Set([sh.a, Math.round((sh.a + sh.b) / 2), sh.b])].filter((f) => !inDis(f))) {
+        place(f, false);
+        for (const a of lastActors) { if (!a.face || a.fg) continue;   // fg: true = a planned foreground shoulder (OTS), allowed to be cut
+          const sc = a.s || 1, r = a.face.r * sc, top = a.y + a.face.y * sc + 1.95 * r, id = a.id || a.key.slice(0, 12);
+          const right = new THREE.Vector3(Math.cos(Math.atan2(camera.position.x - a.x, camera.position.z - a.z)), 0, -Math.sin(Math.atan2(camera.position.x - a.x, camera.position.z - a.z)));
+          const fr = rectPts([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => new THREE.Vector3(a.x + right.x * sx * r, a.y + a.face.y * sc + (sy > 0 ? 1.95 : 1.7) * sy * r, a.z + right.z * sx * r)));
+          const onScreen = fr.x1 > 0 && fr.x0 < W && fr.y1 > 0 && fr.y0 < H;
+          const ft = 0.15 * (fr.x1 - fr.x0); if (onScreen && (fr.x0 < -ft || fr.x1 > W + ft)) cutF.push(`${sh.id}@${f}:${id}`);
+          const bw = 1.2 * 2 * r, br = rectPts([[-1, a.y], [1, a.y], [1, top], [-1, top]].map(([sx, y]) => new THREE.Vector3(a.x + right.x * sx * bw, y, a.z + right.z * sx * bw)));
+          if (onScreen && br.x1 - br.x0 < 0.8 * W && ((br.x0 < -tol) !== (br.x1 > W + tol))) cutB.push(`${sh.id}@${f}:${id}`);
+        }
+        for (const sg of set.signList()) { if (!sg.visible) continue; const pts = sg.corners.map((c) => projPt(c.clone())); if (pts.some((q) => q[2] > 1)) continue;
+          const r = rectOf(pts), w = r.x1 - r.x0, h = r.y1 - r.y0; if (w <= 0 || h <= 0 || w > W || h > H) continue;
+          const vis = Math.max(0, Math.min(r.x1, W) - Math.max(r.x0, 0)) * Math.max(0, Math.min(r.y1, H) - Math.max(r.y0, 0)) / (w * h);
+          if (vis > 0.2 && vis < 0.97) cutS.push(`${sh.id}@${f}:${sg.id}`); }
+      } }
+    for (let i = 1; i < ST.SHOTS.length; i++) { const A = ST.SHOTS[i - 1], Bs = ST.SHOTS[i]; if (inDis(Bs.a) || OK[Bs.id]) continue;
+      const c0 = ST.camAt(A.b), c1 = ST.camAt(Bs.a), dp = Math.hypot(...c0.pos.map((v, k) => v - c1.pos[k])), dl = Math.hypot(...c0.look.map((v, k) => v - c1.look[k]));
+      if (dp < 0.25 && dl < 0.25 && Math.abs(c0.fov - c1.fov) < 0.15 * c0.fov) same.push(`${A.id}>${Bs.id}`); }
+    const uniq = (l) => [...new Set(l.map((x) => x.replace(/@\d+/, '')))];
+    if (cutF.length) errors.push(`face cut by the frame edge (move the camera, or FRAMING_OK {shot: 'reason'}): ${uniq(cutF).slice(0, 20).join(' ')}`);
+    if (cutB.length) warnings.push(`body cut by the left/right frame edge (entrance or exit? else reframe): ${uniq(cutB).slice(0, 20).join(' ')}`);
+    if (cutS.length) warnings.push(`sign only partly in frame (is its text whole?): ${uniq(cutS).slice(0, 20).join(' ')}`);
+    if (same.length) warnings.push(`near-jump cuts (same camera on both sides of a cut; change size two steps or angle 30 degrees): ${same.slice(0, 20).join(' ')}`);
+  }
   // overlays: text >= 40 px, whole in the frame, no lone word (every 3rd frame)
   { const seen = new Set(); for (let f = 0; f < TOT; f += 3) { place(f, false); for (const m of OV.lintItems(overlaysNow())) { const k = m.replace(/\(.*\)/, ''); if (!seen.has(k)) { seen.add(k); warnings.push(`overlay @${f}: ${m}`); } } } }
   // captions vs faces/signs
@@ -359,5 +393,6 @@ window.TOTAL = ST.TOTAL; window.CHAPTER = { ch: CHN, f0: ST.CHAPTER?.f0 ?? 0, to
 window.captionBoxes = () => { const g = document.createElement('canvas').getContext('2d'); g.font = `700 ${capSize}px Poppins`; g.textAlign = 'center'; g.textBaseline = 'middle';
   return (window._plan || window.planCaptions()).map((p) => { const m = g.measureText(p.text), y = bandY(p.band), cx = W * (p.fx ?? 0.5);
     return { text: p.text, a: p.a, b: p.b, band: p.band, fx: p.fx ?? 0.5, shot: ST.shotAt(Math.floor(p.a * 30)).id, x0: Math.round(cx - m.actualBoundingBoxLeft), x1: Math.round(cx + m.actualBoundingBoxRight), y0: Math.round(y - m.actualBoundingBoxAscent), y1: Math.round(y + m.actualBoundingBoxDescent), shadow: Math.round(capSize * 0.5) }; }); };
-window.CHAPTER.W = W; window.CHAPTER.H = H; window.CHAPTER.shots = ST.SHOTS.map((s) => ({ id: s.id, a: s.a, b: s.b })); window.CHAPTER.cuts = ST.HARD_CUTS || null; window.CHAPTER.kicks = ST.KICKS || null;   // HARD_CUTS: optional chapter export, chapter-local frames of planned hard cuts
+window.CHAPTER.W = W; window.CHAPTER.H = H; window.CHAPTER.shots = ST.SHOTS.map((s) => ({ id: s.id, a: s.a, b: s.b })); window.CHAPTER.cuts = [...new Set([...(ST.HARD_CUTS || []), ...ST.SHOTS.filter((s) => s.a > 0 && !DISSOLVES.some(([x, y]) => s.a >= x && s.a <= y)).map((s) => s.a)])];   // planned cuts = the chapter's HARD_CUTS (second compositions inside a shot) plus every shot start outside a dissolve
+ window.CHAPTER.kicks = ST.KICKS || null;   // HARD_CUTS: optional chapter export, chapter-local frames of planned hard cuts
 window.planCaptions(); window.ready = true;
